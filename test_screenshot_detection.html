@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screenshot Detection Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:hover {
+            background: #0056b3;
+        }
+        .btn.danger {
+            background: #dc3545;
+        }
+        .btn.danger:hover {
+            background: #c82333;
+        }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 10px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .success {
+            color: #28a745;
+        }
+        .error {
+            color: #dc3545;
+        }
+        .info {
+            color: #007bff;
+        }
+    </style>
+</head>
+<body>
+    <h1>Screenshot Detection System Test</h1>
+    
+    <div class="test-container">
+        <h2>Database Connection Test</h2>
+        <button class="btn" onclick="testDatabaseConnection()">Test Database Connection</button>
+        <div id="db-log" class="log"></div>
+    </div>
+
+    <div class="test-container">
+        <h2>Screenshot Logging Test</h2>
+        <button class="btn" onclick="testScreenshotLogging()">Test Screenshot Logging</button>
+        <button class="btn" onclick="testGetScreenshotLogs()">Get Screenshot Logs</button>
+        <div id="screenshot-log" class="log"></div>
+    </div>
+
+    <div class="test-container">
+        <h2>Screenshot Detection Simulation</h2>
+        <p>This simulates a student taking a screenshot:</p>
+        <button class="btn" onclick="simulateScreenshot()">Simulate Screenshot Detection</button>
+        <button class="btn danger" onclick="clearLogs()">Clear All Logs</button>
+        <div id="simulation-log" class="log"></div>
+    </div>
+
+    <script>
+        function log(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            element.innerHTML += `<span class="${className}">[${timestamp}] ${message}</span>\n`;
+            element.scrollTop = element.scrollHeight;
+        }
+
+        async function testDatabaseConnection() {
+            log('db-log', 'Testing database connection...', 'info');
+            
+            try {
+                const response = await fetch('public/api.php?action=getStudents');
+                const data = await response.json();
+                
+                if (response.ok && Array.isArray(data)) {
+                    log('db-log', `✓ Database connection successful! Found ${data.length} students.`, 'success');
+                    log('db-log', `Sample data: ${JSON.stringify(data.slice(0, 2), null, 2)}`, 'info');
+                } else {
+                    log('db-log', `✗ Database connection failed: ${JSON.stringify(data)}`, 'error');
+                }
+            } catch (error) {
+                log('db-log', `✗ Database connection error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testScreenshotLogging() {
+            log('screenshot-log', 'Testing screenshot logging...', 'info');
+            
+            const testData = {
+                username: 'test_student',
+                fullName: 'Test Student',
+                timestamp: new Date().toISOString().replace('T', ' ').substring(0, 19),
+                page: 'test-page',
+                userAgent: navigator.userAgent.substring(0, 100)
+            };
+
+            try {
+                const response = await fetch('public/api.php?action=logScreenshot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(testData)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    log('screenshot-log', `✓ Screenshot logged successfully! ID: ${result.id}`, 'success');
+                    log('screenshot-log', `Data sent: ${JSON.stringify(testData, null, 2)}`, 'info');
+                } else {
+                    log('screenshot-log', `✗ Screenshot logging failed: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                log('screenshot-log', `✗ Screenshot logging error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testGetScreenshotLogs() {
+            log('screenshot-log', 'Retrieving screenshot logs...', 'info');
+            
+            try {
+                const response = await fetch('public/api.php?action=getScreenshotLogs');
+                const logs = await response.json();
+                
+                if (response.ok && Array.isArray(logs)) {
+                    log('screenshot-log', `✓ Retrieved ${logs.length} screenshot logs.`, 'success');
+                    if (logs.length > 0) {
+                        log('screenshot-log', `Latest logs: ${JSON.stringify(logs.slice(0, 3), null, 2)}`, 'info');
+                    }
+                } else {
+                    log('screenshot-log', `✗ Failed to retrieve logs: ${JSON.stringify(logs)}`, 'error');
+                }
+            } catch (error) {
+                log('screenshot-log', `✗ Error retrieving logs: ${error.message}`, 'error');
+            }
+        }
+
+        function simulateScreenshot() {
+            log('simulation-log', 'Simulating screenshot detection for student...', 'info');
+            
+            // Simulate student user
+            const mockUser = {
+                username: 'student_test',
+                full_name: 'Student Test User',
+                role: 'student'
+            };
+            
+            localStorage.setItem('currentUser', JSON.stringify(mockUser));
+            
+            // Simulate screenshot detection
+            const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            const logEntry = {
+                id: Date.now(),
+                username: mockUser.username,
+                fullName: mockUser.full_name,
+                timestamp: timestamp,
+                page: 'quiz-attempt',
+                userAgent: navigator.userAgent.substring(0, 100)
+            };
+            
+            log('simulation-log', `Detected screenshot: ${JSON.stringify(logEntry, null, 2)}`, 'info');
+            
+            // Send to database
+            fetch('public/api.php?action=logScreenshot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(logEntry)
+            })
+            .then(response => response.json())
+            .then(result => {
+                if (result.success) {
+                    log('simulation-log', `✓ Screenshot logged to database successfully!`, 'success');
+                } else {
+                    log('simulation-log', `✗ Failed to log to database: ${result.message}`, 'error');
+                }
+            })
+            .catch(error => {
+                log('simulation-log', `✗ Database error: ${error.message}`, 'error');
+            });
+            
+            // Also save locally
+            let localLogs = JSON.parse(localStorage.getItem('screenshotLogs') || '[]');
+            localLogs.unshift(logEntry);
+            localStorage.setItem('screenshotLogs', JSON.stringify(localLogs));
+            
+            log('simulation-log', '✓ Screenshot also saved to localStorage', 'success');
+        }
+
+        async function clearLogs() {
+            log('simulation-log', 'Clearing all screenshot logs...', 'info');
+            
+            try {
+                const response = await fetch('public/api.php?action=clearScreenshotLogs', {
+                    method: 'POST'
+                });
+                const result = await response.json();
+                
+                if (result.success) {
+                    log('simulation-log', '✓ Database logs cleared successfully', 'success');
+                } else {
+                    log('simulation-log', `✗ Failed to clear database logs: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                log('simulation-log', `✗ Error clearing database logs: ${error.message}`, 'error');
+            }
+            
+            // Clear localStorage
+            localStorage.removeItem('screenshotLogs');
+            log('simulation-log', '✓ Local storage logs cleared', 'success');
+        }
+
+        // Auto-run database connection test on page load
+        window.addEventListener('load', () => {
+            setTimeout(testDatabaseConnection, 1000);
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screenshot Detection Frontend Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1000px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        .test-section {
+            background: white;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .btn {
+            background: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        .btn:hover { background: #0056b3; }
+        .btn.success { background: #28a745; }
+        .btn.danger { background: #dc3545; }
+        .log {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 4px;
+            padding: 15px;
+            margin: 10px 0;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 400px;
+            overflow-y: auto;
+            font-size: 12px;
+        }
+        .status { padding: 5px 10px; border-radius: 4px; margin: 5px 0; }
+        .status.success { background: #d4edda; color: #155724; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .status.warning { background: #fff3cd; color: #856404; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Screenshot Detection System Diagnostics</h1>
+    
+    <div class="test-section">
+        <h2>1. System Diagnostics</h2>
+        <button class="btn" onclick="runDiagnostics()">Run Full Diagnostics</button>
+        <div id="diagnostics-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>2. Database Connection Test</h2>
+        <button class="btn" onclick="testDatabase()">Test Database</button>
+        <div id="database-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>3. Screenshot Detection Test</h2>
+        <p>Simulate student login and screenshot detection:</p>
+        <button class="btn" onclick="simulateStudentLogin()">1. Login as Student</button>
+        <button class="btn" onclick="triggerScreenshotDetection()">2. Trigger Screenshot</button>
+        <button class="btn" onclick="checkScreenshotLogs()">3. Check Logs</button>
+        <div id="screenshot-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>4. Teacher Dashboard Test</h2>
+        <button class="btn" onclick="simulateTeacherLogin()">Login as Teacher</button>
+        <button class="btn" onclick="loadScreenshotDashboard()">Load Screenshot Dashboard</button>
+        <div id="teacher-result"></div>
+    </div>
+
+    <div class="test-section">
+        <h2>5. API Endpoints Test</h2>
+        <button class="btn" onclick="testAllEndpoints()">Test All API Endpoints</button>
+        <div id="api-result"></div>
+    </div>
+
+    <script>
+        function log(elementId, message, type = 'info') {
+            const element = document.getElementById(elementId);
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'success' ? 'success' : type === 'error' ? 'error' : type === 'warning' ? 'warning' : '';
+            
+            if (element.innerHTML.trim() === '') {
+                element.innerHTML = `<div class="log"></div>`;
+            }
+            
+            const logDiv = element.querySelector('.log');
+            logDiv.innerHTML += `<div class="status ${className}">[${timestamp}] ${message}</div>`;
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        async function runDiagnostics() {
+            log('diagnostics-result', 'Running system diagnostics...', 'info');
+            
+            try {
+                const response = await fetch('debug_screenshot.php');
+                const data = await response.json();
+                
+                log('diagnostics-result', 'System Diagnostics Results:', 'success');
+                log('diagnostics-result', JSON.stringify(data, null, 2), 'info');
+                
+                // Analyze results
+                if (data.database_connection === 'SUCCESS') {
+                    log('diagnostics-result', '✅ Database connection: OK', 'success');
+                } else {
+                    log('diagnostics-result', '❌ Database connection: FAILED', 'error');
+                }
+                
+                if (data.tables && data.tables.screenshot_logs === 'EXISTS') {
+                    log('diagnostics-result', '✅ Screenshot logs table: EXISTS', 'success');
+                } else {
+                    log('diagnostics-result', '❌ Screenshot logs table: MISSING', 'error');
+                }
+                
+            } catch (error) {
+                log('diagnostics-result', `❌ Diagnostics failed: ${error.message}`, 'error');
+            }
+        }
+
+        async function testDatabase() {
+            log('database-result', 'Testing database connection...', 'info');
+            
+            try {
+                const response = await fetch('api.php?action=getStudents');
+                const data = await response.json();
+                
+                if (response.ok && Array.isArray(data)) {
+                    log('database-result', `✅ Database OK - Found ${data.length} students`, 'success');
+                } else {
+                    log('database-result', `❌ Database Error: ${JSON.stringify(data)}`, 'error');
+                }
+            } catch (error) {
+                log('database-result', `❌ Connection Error: ${error.message}`, 'error');
+            }
+        }
+
+        function simulateStudentLogin() {
+            const student = {
+                username: 'test_student',
+                full_name: 'Test Student',
+                role: 'student',
+                user_id: 999
+            };
+            
+            localStorage.setItem('currentUser', JSON.stringify(student));
+            log('screenshot-result', '✅ Student logged in: ' + student.username, 'success');
+        }
+
+        async function triggerScreenshotDetection() {
+            log('screenshot-result', 'Triggering screenshot detection...', 'info');
+            
+            const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+            if (!user.username) {
+                log('screenshot-result', '❌ No user logged in. Please login first.', 'error');
+                return;
+            }
+            
+            const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            const logEntry = {
+                id: Date.now(),
+                username: user.username,
+                fullName: user.full_name || user.username,
+                timestamp: timestamp,
+                page: 'test-page',
+                userAgent: navigator.userAgent.substring(0, 100)
+            };
+            
+            // Save to localStorage
+            let localLogs = JSON.parse(localStorage.getItem('screenshotLogs') || '[]');
+            localLogs.unshift(logEntry);
+            localStorage.setItem('screenshotLogs', JSON.stringify(localLogs));
+            
+            log('screenshot-result', '✅ Screenshot saved to localStorage', 'success');
+            
+            // Send to database
+            try {
+                const response = await fetch('api.php?action=logScreenshot', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(logEntry)
+                });
+                
+                const result = await response.json();
+                
+                if (result.success) {
+                    log('screenshot-result', `✅ Screenshot saved to database: ${result.message}`, 'success');
+                } else {
+                    log('screenshot-result', `❌ Database save failed: ${result.message}`, 'error');
+                }
+            } catch (error) {
+                log('screenshot-result', `❌ Database error: ${error.message}`, 'error');
+            }
+        }
+
+        async function checkScreenshotLogs() {
+            log('screenshot-result', 'Checking screenshot logs...', 'info');
+            
+            // Check localStorage
+            const localLogs = JSON.parse(localStorage.getItem('screenshotLogs') || '[]');
+            log('screenshot-result', `📱 Local logs: ${localLogs.length} entries`, 'info');
+            
+            // Check database
+            try {
+                const response = await fetch('api.php?action=getScreenshotLogs');
+                const dbLogs = await response.json();
+                
+                if (Array.isArray(dbLogs)) {
+                    log('screenshot-result', `🗄️ Database logs: ${dbLogs.length} entries`, 'success');
+                    if (dbLogs.length > 0) {
+                        log('screenshot-result', `Latest DB log: ${JSON.stringify(dbLogs[0], null, 2)}`, 'info');
+                    }
+                } else {
+                    log('screenshot-result', `❌ Database logs error: ${JSON.stringify(dbLogs)}`, 'error');
+                }
+            } catch (error) {
+                log('screenshot-result', `❌ Database check error: ${error.message}`, 'error');
+            }
+        }
+
+        function simulateTeacherLogin() {
+            const teacher = {
+                username: 'test_teacher',
+                full_name: 'Test Teacher',
+                role: 'teacher',
+                user_id: 998
+            };
+            
+            localStorage.setItem('currentUser', JSON.stringify(teacher));
+            log('teacher-result', '✅ Teacher logged in: ' + teacher.username, 'success');
+        }
+
+        async function loadScreenshotDashboard() {
+            log('teacher-result', 'Loading screenshot dashboard...', 'info');
+            
+            try {
+                const response = await fetch('api.php?action=getScreenshotLogs');
+                const logs = await response.json();
+                
+                if (Array.isArray(logs)) {
+                    log('teacher-result', `✅ Dashboard loaded: ${logs.length} screenshot logs`, 'success');
+                    
+                    // Simulate dashboard statistics
+                    const uniqueStudents = new Set(logs.map(log => log.username)).size;
+                    const today = new Date().toDateString();
+                    const todayCount = logs.filter(log => {
+                        const logDate = new Date(log.timestamp).toDateString();
+                        return logDate === today;
+                    }).length;
+                    
+                    log('teacher-result', `📊 Statistics:`, 'info');
+                    log('teacher-result', `   - Total detections: ${logs.length}`, 'info');
+                    log('teacher-result', `   - Unique students: ${uniqueStudents}`, 'info');
+                    log('teacher-result', `   - Today's count: ${todayCount}`, 'info');
+                } else {
+                    log('teacher-result', `❌ Dashboard load failed: ${JSON.stringify(logs)}`, 'error');
+                }
+            } catch (error) {
+                log('teacher-result', `❌ Dashboard error: ${error.message}`, 'error');
+            }
+        }
+
+        async function testAllEndpoints() {
+            log('api-result', 'Testing all API endpoints...', 'info');
+            
+            const endpoints = [
+                { action: 'getStudents', method: 'GET' },
+                { action: 'getQuizzes', method: 'GET' },
+                { action: 'getScreenshotLogs', method: 'GET' }
+            ];
+            
+            for (const endpoint of endpoints) {
+                try {
+                    const response = await fetch(`api.php?action=${endpoint.action}`);
+                    const data = await response.json();
+                    
+                    if (response.ok) {
+                        log('api-result', `✅ ${endpoint.action}: OK (${Array.isArray(data) ? data.length + ' items' : 'success'})`, 'success');
+                    } else {
+                        log('api-result', `❌ ${endpoint.action}: ${JSON.stringify(data)}`, 'error');
+                    }
+                } catch (error) {
+                    log('api-result', `❌ ${endpoint.action}: ${error.message}`, 'error');
+                }
+            }
+        }
+
+        // Auto-run diagnostics on page load
+        window.addEventListener('load', () => {
+            setTimeout(runDiagnostics, 1000);
+        });
+    </script>
+</body>
+</html>

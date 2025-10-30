@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Screenshot Detection - Standalone Version</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <canvas id="particleCanvas"></canvas>
+
+    <!-- Landing Page -->
+    <div id="landing-page" class="page active">
+        <div class="container">
+            <div class="header-section">
+                <h1 class="main-title">QuizMaster Pro</h1>
+                <p class="subtitle">Screenshot Detection Test</p>
+            </div>
+
+            <div class="role-grid">
+                <div class="role-card" onclick="loginAsStudent()">
+                    <div class="icon-wrapper gradient-student">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="10"/>
+                            <circle cx="12" cy="10" r="3"/>
+                            <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662"/>
+                        </svg>
+                    </div>
+                    <h2>Student Mode</h2>
+                    <p>Test screenshot detection</p>
+                    <button class="btn btn-student">Login as Student</button>
+                </div>
+
+                <div class="role-card" onclick="loginAsTeacher()">
+                    <div class="icon-wrapper gradient-teacher">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M22 10v6M2 10l10-5 10 5-10 5z"/>
+                            <path d="M6 12v5c3 3 9 3 12 0v-5"/>
+                        </svg>
+                    </div>
+                    <h2>Teacher Mode</h2>
+                    <p>View screenshot logs</p>
+                    <button class="btn btn-teacher">Login as Teacher</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Student Dashboard -->
+    <div id="student-dashboard" class="page">
+        <div class="dashboard-container">
+            <div class="dashboard-header">
+                <div>
+                    <h1>Student Dashboard</h1>
+                    <p>Screenshot detection is ACTIVE</p>
+                </div>
+                <button class="btn btn-outline" onclick="logout()">Logout</button>
+            </div>
+
+            <div class="dashboard-grid centered">
+                <div class="dashboard-card large">
+                    <h3>📸 Screenshot Detection Test</h3>
+                    <p>Try taking a screenshot using:</p>
+                    <ul style="text-align: left; color: #666;">
+                        <li>Print Screen key</li>
+                        <li>Ctrl + Shift + S</li>
+                        <li>Windows + Shift + S</li>
+                        <li>Switching tabs/windows</li>
+                    </ul>
+                    <button class="btn btn-student" onclick="simulateScreenshot()">Simulate Screenshot</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Teacher Dashboard -->
+    <div id="teacher-dashboard" class="page">
+        <div class="dashboard-container">
+            <div class="dashboard-header">
+                <div>
+                    <h1>Teacher Dashboard</h1>
+                    <p>Screenshot Detection Logs</p>
+                </div>
+                <button class="btn btn-outline" onclick="logout()">Logout</button>
+            </div>
+
+            <div class="screenshot-controls mb-6">
+                <button class="btn btn-gradient btn-sm" onclick="refreshLogs()">
+                    <span>🔄</span> Refresh Logs
+                </button>
+                <button class="btn btn-destructive btn-sm" onclick="clearAllLogs()">
+                    <span>🗑️</span> Clear All Logs
+                </button>
+                <button class="btn btn-gradient btn-sm" onclick="exportLogs()">
+                    <span>📊</span> Export Data
+                </button>
+                <div class="screenshot-count">
+                    <span>Total Screenshots: </span>
+                    <span id="screenshot-count">0</span>
+                </div>
+            </div>
+
+            <div class="detection-stats">
+                <div class="stat-card">
+                    <div class="stat-icon">🔍</div>
+                    <div class="stat-info">
+                        <div class="stat-number" id="total-detections">0</div>
+                        <div class="stat-label">Total Detections</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div class="stat-info">
+                        <div class="stat-number" id="unique-students">0</div>
+                        <div class="stat-label">Unique Students</div>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div class="stat-info">
+                        <div class="stat-number" id="today-count">0</div>
+                        <div class="stat-label">Today's Count</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="logs-section">
+                <div class="logs-header">
+                    <h3>📋 Detection Logs</h3>
+                </div>
+                
+                <div id="screenshot-logs" class="screenshot-logs-container">
+                    <div class="empty-state">
+                        <h3>No screenshots detected</h3>
+                        <p>Students haven't taken any screenshots yet</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notification -->
+    <div id="toast" class="toast"></div>
+
+    <script>
+        // Particle Animation (simplified)
+        const canvas = document.getElementById('particleCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        // Screenshot Detection System
+        let screenshotLogs = JSON.parse(localStorage.getItem('screenshotLogs') || '[]');
+        let currentUser = null;
+
+        function showToast(message, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = message;
+            toast.className = 'toast show' + (isError ? ' error' : '');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function navigateTo(pageId) {
+            document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
+            document.getElementById(pageId).classList.add('active');
+            
+            if (pageId === 'teacher-dashboard') {
+                loadScreenshotDashboard();
+            }
+        }
+
+        function loginAsStudent() {
+            currentUser = {
+                username: 'test_student',
+                full_name: 'Test Student',
+                role: 'student'
+            };
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            setupScreenshotDetection();
+            navigateTo('student-dashboard');
+            showToast('Logged in as Student - Screenshot detection is now active!');
+        }
+
+        function loginAsTeacher() {
+            currentUser = {
+                username: 'test_teacher',
+                full_name: 'Test Teacher',
+                role: 'teacher'
+            };
+            localStorage.setItem('currentUser', JSON.stringify(currentUser));
+            navigateTo('teacher-dashboard');
+            showToast('Logged in as Teacher');
+        }
+
+        function logout() {
+            currentUser = null;
+            localStorage.removeItem('currentUser');
+            navigateTo('landing-page');
+            showToast('Logged out successfully');
+        }
+
+        function detectScreenshot() {
+            if (!currentUser || currentUser.role !== 'student') return;
+            
+            const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            const logEntry = {
+                id: Date.now(),
+                username: currentUser.username,
+                fullName: currentUser.full_name,
+                timestamp: timestamp,
+                page: getCurrentPage(),
+                userAgent: navigator.userAgent.substring(0, 100),
+                created_at: new Date().toISOString()
+            };
+            
+            screenshotLogs.unshift(logEntry);
+            localStorage.setItem('screenshotLogs', JSON.stringify(screenshotLogs));
+            
+            showToast('⚠️ Screenshot detected and logged!', true);
+            console.log('Screenshot detected:', logEntry);
+        }
+
+        function getCurrentPage() {
+            const activePage = document.querySelector('.page.active');
+            return activePage ? activePage.id : 'unknown';
+        }
+
+        function setupScreenshotDetection() {
+            if (!currentUser || currentUser.role !== 'student') return;
+            
+            // Method 1: Keyboard shortcuts
+            document.addEventListener('keydown', function(e) {
+                if (e.key === 'PrintScreen') {
+                    detectScreenshot();
+                }
+                if (e.ctrlKey && e.shiftKey && e.key === 'S') {
+                    detectScreenshot();
+                }
+                if (e.metaKey && e.shiftKey && ['3', '4', '5'].includes(e.key)) {
+                    detectScreenshot();
+                }
+                if (e.metaKey && e.shiftKey && e.key === 'S') {
+                    detectScreenshot();
+                }
+            });
+            
+            // Method 2: Visibility change
+            document.addEventListener('visibilitychange', function() {
+                if (document.hidden) {
+                    setTimeout(() => {
+                        if (!document.hidden) {
+                            detectScreenshot();
+                        }
+                    }, 100);
+                }
+            });
+            
+            // Method 3: Window blur/focus
+            window.addEventListener('blur', function() {
+                setTimeout(() => {
+                    if (document.hasFocus()) {
+                        detectScreenshot();
+                    }
+                }, 200);
+            });
+        }
+
+        function simulateScreenshot() {
+            detectScreenshot();
+        }
+
+        function loadScreenshotDashboard() {
+            displayScreenshotLogs();
+            updateScreenshotStats();
+        }
+
+        function displayScreenshotLogs() {
+            const container = document.getElementById('screenshot-logs');
+            const countElement = document.getElementById('screenshot-count');
+            
+            if (screenshotLogs.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <h3>No screenshots detected</h3>
+                        <p>Students haven't taken any screenshots yet</p>
+                    </div>
+                `;
+                if (countElement) countElement.textContent = '0';
+                return;
+            }
+            
+            if (countElement) countElement.textContent = screenshotLogs.length;
+            
+            container.innerHTML = screenshotLogs.map(log => `
+                <div class="screenshot-log-item">
+                    <div class="log-header">
+                        <div class="student-info">
+                            <strong>${log.username}</strong>
+                            <div class="full-name">${log.fullName || log.full_name || ''}</div>
+                        </div>
+                        <div class="log-timestamp">${new Date(log.timestamp).toLocaleString()}</div>
+                    </div>
+                    <div class="log-details">
+                        <div class="log-page">📄 ${log.page}</div>
+                        <div class="log-id">ID: ${log.id}</div>
+                    </div>
+                </div>
+            `).join('');
+        }
+
+        function updateScreenshotStats() {
+            const totalElement = document.getElementById('total-detections');
+            const uniqueElement = document.getElementById('unique-students');
+            const todayElement = document.getElementById('today-count');
+            
+            if (totalElement) totalElement.textContent = screenshotLogs.length;
+            
+            const uniqueStudents = new Set(screenshotLogs.map(log => log.username)).size;
+            if (uniqueElement) uniqueElement.textContent = uniqueStudents;
+            
+            const today = new Date().toDateString();
+            const todayCount = screenshotLogs.filter(log => {
+                const logDate = new Date(log.timestamp).toDateString();
+                return logDate === today;
+            }).length;
+            if (todayElement) todayElement.textContent = todayCount;
+        }
+
+        function refreshLogs() {
+            loadScreenshotDashboard();
+            showToast('Screenshot logs refreshed');
+        }
+
+        function clearAllLogs() {
+            if (confirm('Are you sure you want to clear all screenshot logs?')) {
+                screenshotLogs = [];
+                localStorage.setItem('screenshotLogs', JSON.stringify(screenshotLogs));
+                displayScreenshotLogs();
+                updateScreenshotStats();
+                showToast('Screenshot logs cleared');
+            }
+        }
+
+        function exportLogs() {
+            if (screenshotLogs.length === 0) {
+                showToast('No data to export', true);
+                return;
+            }
+            
+            const csvContent = [
+                ['Username', 'Full Name', 'Timestamp', 'Page', 'ID'].join(','),
+                ...screenshotLogs.map(log => [
+                    log.username,
+                    log.fullName || log.full_name || '',
+                    log.timestamp,
+                    log.page,
+                    log.id
+                ].join(','))
+            ].join('\n');
+            
+            const blob = new Blob([csvContent], { type: 'text/csv' });
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `screenshot_logs_${new Date().toISOString().split('T')[0]}.csv`;
+            a.click();
+            window.URL.revokeObjectURL(url);
+            
+            showToast('Screenshot logs exported successfully!');
+        }
+
+        // Initialize
+        window.addEventListener('load', () => {
+            const savedUser = localStorage.getItem('currentUser');
+            if (savedUser) {
+                currentUser = JSON.parse(savedUser);
+                if (currentUser.role === 'student') {
+                    setupScreenshotDetection();
+                    navigateTo('student-dashboard');
+                } else if (currentUser.role === 'teacher') {
+                    navigateTo('teacher-dashboard');
+                }
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Screenshot Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .success { color: green; font-weight: bold; }
+        .error { color: red; font-weight: bold; }
+        button { padding: 15px 30px; font-size: 16px; background: #ff4444; color: white; border: none; border-radius: 4px; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Quick Screenshot Test</h1>
+    
+    <div>
+        <h3>Step 1: Login as Student</h3>
+        <button onclick="quickLogin()">Login as Alice Johnson</button>
+        <div id="login-status"></div>
+    </div>
+    
+    <div>
+        <h3>Step 2: Test Screenshot</h3>
+        <button onclick="testScreenshot()">🔥 TEST SCREENSHOT DETECTION</button>
+        <div id="test-status"></div>
+    </div>
+    
+    <div>
+        <h3>Step 3: Check Database</h3>
+        <button onclick="checkDatabase()">Check Database Logs</button>
+        <div id="db-status"></div>
+    </div>
+    
+    <div>
+        <h3>Step 4: Debug Current User</h3>
+        <button onclick="debugCurrentUser()">Check Current User Data</button>
+        <div id="debug-status"></div>
+    </div>
+
+    <script>
+        function quickLogin() {
+            const student = {
+                user_id: 5,
+                username: 'RA2411033010022',
+                email: 'ra2411033010022@example.com',
+                full_name: 'Student RA2411033010022',
+                role: 'student'
+            };
+            
+            localStorage.setItem('currentUser', JSON.stringify(student));
+            document.getElementById('login-status').innerHTML = '<span class="success">✅ Logged in as ' + student.full_name + '</span>';
+            console.log('Student logged in:', student);
+        }
+        
+        function testScreenshot() {
+            const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+            
+            if (!user.username) {
+                document.getElementById('test-status').innerHTML = '<span class="error">❌ Please login first</span>';
+                return;
+            }
+            
+            const timestamp = new Date().toISOString().replace('T', ' ').substring(0, 19);
+            const logEntry = {
+                username: user.username,
+                full_name: user.full_name,
+                fullName: user.full_name,
+                timestamp: timestamp,
+                page: 'test-page',
+                userAgent: navigator.userAgent.substring(0, 100)
+            };
+            
+            console.log('Testing screenshot detection:', logEntry);
+            
+            fetch('api.php?action=logScreenshot', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(logEntry)
+            })
+            .then(response => response.text())
+            .then(text => {
+                console.log('API Response:', text);
+                try {
+                    const result = JSON.parse(text);
+                    if (result.success) {
+                        document.getElementById('test-status').innerHTML = '<span class="success">✅ Screenshot logged successfully!</span>';
+                    } else {
+                        document.getElementById('test-status').innerHTML = '<span class="error">❌ Failed: ' + result.message + '</span>';
+                    }
+                } catch (e) {
+                    document.getElementById('test-status').innerHTML = '<span class="error">❌ Response error: ' + text + '</span>';
+                }
+            })
+            .catch(error => {
+                document.getElementById('test-status').innerHTML = '<span class="error">❌ Connection error: ' + error.message + '</span>';
+            });
+        }
+        
+        async function checkDatabase() {
+            try {
+                const response = await fetch('api.php?action=getScreenshotLogs');
+                const logs = await response.json();
+                
+                if (Array.isArray(logs) && logs.length > 0) {
+                    let html = '<div class="success">✅ Found ' + logs.length + ' screenshot logs:</div>';
+                    logs.slice(0, 3).forEach(log => {
+                        html += '<div>• ' + (log.full_name || log.username) + ' - ' + log.timestamp + '</div>';
+                    });
+                    document.getElementById('db-status').innerHTML = html;
+                } else {
+                    document.getElementById('db-status').innerHTML = '<span class="error">❌ No logs found</span>';
+                }
+            } catch (error) {
+                document.getElementById('db-status').innerHTML = '<span class="error">❌ Database error: ' + error.message + '</span>';
+            }
+        }
+        
+        function debugCurrentUser() {
+            const user = JSON.parse(localStorage.getItem('currentUser') || '{}');
+            const debugDiv = document.getElementById('debug-status');
+            
+            if (!user.username) {
+                debugDiv.innerHTML = '<span class="error">❌ No user logged in</span>';
+                return;
+            }
+            
+            let html = '<div class="success">Current User Data:</div>';
+            html += '<div>Username: ' + (user.username || 'NOT SET') + '</div>';
+            html += '<div>Full Name: ' + (user.full_name || 'NOT SET') + '</div>';
+            html += '<div>Role: ' + (user.role || 'NOT SET') + '</div>';
+            html += '<div>User ID: ' + (user.user_id || 'NOT SET') + '</div>';
+            html += '<div>Email: ' + (user.email || 'NOT SET') + '</div>';
+            
+            debugDiv.innerHTML = html;
+            console.log('Current user data:', user);
+        }
+    </script>
+</body>
+</html>
